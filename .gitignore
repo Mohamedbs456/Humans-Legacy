@@ -1,0 +1,31 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.vercel
+.netlify
+
+# Logs & Diagnostics
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Local Env & Secrets
+.env
+.env.*
+!.env.example
+
+# Editor & OS Files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+:root {
+  --bg-shell: #0b0e14;
+  --bg-floor: #141820;
+  --bg-plinth: #1f2530;
+  --surface-glass: rgba(14, 18, 26, 0.84);
+  --surface-glass-strong: rgba(11, 14, 20, 0.94);
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --text-primary: #edf0f5;
+  --text-secondary: #a7b1c2;
+  --text-muted: #7b8698;
+  --accent-brass: #c8b590;
+  --accent-focus: #e2cfa9;
+  --font-sans: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace;
+}
+
+html[data-high-contrast='true'] {
+  --bg-shell: #000000;
+  --bg-floor: #000000;
+  --bg-plinth: #0a0a0a;
+  --surface-glass: #000000;
+  --surface-glass-strong: #000000;
+  --border-subtle: #ffffff;
+  --border-strong: #ffd60a;
+  --text-primary: #ffffff;
+  --text-secondary: #ffffff;
+  --text-muted: #f0f0f0;
+  --accent-brass: #ffd60a;
+  --accent-focus: #ffd60a;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-shell);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+
+html[data-view-mode='2d'],
+html[data-view-mode='2d'] body,
+html[data-view-mode='2d'] #root {
+  overflow: auto;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.museum-glass {
+  background-color: var(--surface-glass);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+html[data-high-contrast='true'] .museum-glass {
+  border-width: 2px;
+  border-color: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Accessible focus outlines */
+:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+
+html[data-high-contrast='true'] :focus-visible {
+  outline: 3px solid #ffd60a;
+  outline-offset: 2px;
+}
+
+/* Reduced motion support */
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-reduced-motion='false']) *,
+  html:not([data-reduced-motion='false']) *::before,
+  html:not([data-reduced-motion='false']) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
