@@ -15,60 +15,125 @@ const PART_IDS: GenAIPartId[] = [
   'generative-output-matrix',
 ];
 
-const LAYER_BASE_YS = [0.4, 0.9, 1.4] as const;
-const LAYER_RADII = [0.78, 0.67, 0.56] as const;
-const NODES_PER_LAYER = 12;
+const CHIP_Y = 0.78;
+const CHIP_TILT_X = 0.42; // Tilted toward visitor (+Z) so the silicon die & traces read clearly
+const APEX_Y = 1.96;
 const PULSE_COUNT = 28;
-const APEX_Y = 2.08;
 
 const HIGHLIGHT_COLOR = new THREE.Color('#f3d082');
 const AMBER_GLOW = new THREE.Color('#f5b942');
-const GOLD_BRIGHT = new THREE.Color('#ffe5a3');
+const GOLD_BRIGHT = new THREE.Color('#ffe6a3');
 
 const scratchObj = new THREE.Object3D();
-const scratchA = new THREE.Vector3();
-const scratchB = new THREE.Vector3();
 
-/** Precomputed node coordinates for each of the 3 Transformer neural layers. */
-const LAYER_NODES: Array<Array<[number, number]>> = LAYER_RADII.map((r, layerIdx) => {
-  const ringR = r * 0.74;
-  const phase = layerIdx * 0.26;
-  return Array.from({ length: NODES_PER_LAYER }, (_, i) => {
-    const a = (i / NODES_PER_LAYER) * Math.PI * 2 + phase;
-    return [Math.cos(a) * ringR, Math.sin(a) * ringR];
-  });
-});
+/** Procedural dark obsidian PCB substrate texture with crisp golden micro-bus traces & pad arrays. */
+function createChipSubstrateTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
 
-/** Deterministic sparse multi-head attention links connecting tiers 0->1 and 1->2. */
-const SYNAPSE_LINKS: Array<{
-  fromLayer: number;
-  fromNode: number;
-  toLayer: number;
-  toNode: number;
-  phase: number;
-}> = (() => {
-  const links: Array<{
-    fromLayer: number;
-    fromNode: number;
-    toLayer: number;
-    toNode: number;
-    phase: number;
-  }> = [];
-  for (let l = 0; l < 2; l++) {
-    for (let i = 0; i < NODES_PER_LAYER; i++) {
-      for (const offset of [0, 3, 8]) {
-        links.push({
-          fromLayer: l,
-          fromNode: i,
-          toLayer: l + 1,
-          toNode: (i + offset) % NODES_PER_LAYER,
-          phase: (l * 0.5 + i * 0.11 + offset * 0.07) % 1,
-        });
-      }
+  // Deep matte obsidian-slate organic substrate
+  ctx.fillStyle = '#12161e';
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle metallic bevel frame
+  ctx.strokeStyle = 'rgba(214, 174, 88, 0.55)';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(20, 20, size - 40, size - 40);
+
+  // Radial gold micro-bus circuit traces fanning outward from central interposer to perimeter pins
+  ctx.strokeStyle = 'rgba(218, 176, 86, 0.48)';
+  ctx.lineWidth = 3;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  for (let i = -9; i <= 9; i++) {
+    const offset = i * 38;
+    // Top & bottom vertical bus traces
+    ctx.beginPath();
+    ctx.moveTo(cx + offset * 0.62, cy - 165);
+    ctx.lineTo(cx + offset * 0.88, cy - 310);
+    ctx.lineTo(cx + offset * 0.96, 48);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + offset * 0.62, cy + 165);
+    ctx.lineTo(cx + offset * 0.88, cy + 310);
+    ctx.lineTo(cx + offset * 0.96, size - 48);
+    ctx.stroke();
+
+    // Left & right horizontal bus traces
+    ctx.beginPath();
+    ctx.moveTo(cx - 210, cy + offset * 0.58);
+    ctx.lineTo(cx - 335, cy + offset * 0.84);
+    ctx.lineTo(48, cy + offset * 0.94);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + 210, cy + offset * 0.58);
+    ctx.lineTo(cx + 335, cy + offset * 0.84);
+    ctx.lineTo(size - 48, cy + offset * 0.94);
+    ctx.stroke();
+  }
+
+  // Perimeter gold SMD micro-capacitors & contact pads
+  ctx.fillStyle = '#d8ae56';
+  for (let i = 0; i < 24; i++) {
+    const p = 74 + i * 38;
+    ctx.fillRect(p, 36, 14, 18);
+    ctx.fillRect(p, size - 54, 14, 18);
+    ctx.fillRect(36, p, 18, 14);
+    ctx.fillRect(size - 54, p, 18, 14);
+  }
+
+  // Crisp silicon interposer bay outline
+  ctx.fillStyle = '#191f2a';
+  ctx.fillRect(cx - 290, cy - 230, 580, 460);
+  ctx.strokeStyle = 'rgba(229, 178, 84, 0.72)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(cx - 290, cy - 230, 580, 460);
+
+  // Subtle corner silkscreen markings
+  ctx.fillStyle = 'rgba(229, 178, 84, 0.75)';
+  ctx.font = '700 26px ui-monospace, SFMono-Regular, Consolas, monospace';
+  ctx.fillText('TENSOR-AI · FP8', 68, 108);
+  ctx.fillText('HBM3e · 128K CTX', size - 325, size - 78);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** 4×4 Tensor Core matrix grid coordinates on the central silicon die. */
+const TENSOR_TILES: Array<{ x: number; z: number; idx: number }> = (() => {
+  const tiles: Array<{ x: number; z: number; idx: number }> = [];
+  let idx = 0;
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      tiles.push({
+        x: (c - 1.5) * 0.145,
+        z: (r - 1.5) * 0.145,
+        idx: idx++,
+      });
     }
   }
-  return links;
+  return tiles;
 })();
+
+/** 6 High-Bandwidth Memory (HBM3e) stacks flanking the left & right edges of the Tensor Die. */
+const HBM_STACKS: Array<[number, number]> = [
+  [-0.44, -0.22],
+  [-0.44, 0],
+  [-0.44, 0.22],
+  [0.44, -0.22],
+  [0.44, 0],
+  [0.44, 0.22],
+];
 
 /** Diamond-cubic molecular crystal vertices & covalent bonds for Prompt #3 ("Molecular Lattice"). */
 const LATTICE_ATOMS: Array<[number, number, number]> = [
@@ -77,12 +142,12 @@ const LATTICE_ATOMS: Array<[number, number, number]> = [
   [-0.19, -0.19, 0.19],
   [-0.19, 0.19, -0.19],
   [0.19, -0.19, -0.19],
-  [0.33, 0, 0],
-  [-0.33, 0, 0],
-  [0, 0.33, 0],
-  [0, -0.33, 0],
-  [0, 0, 0.33],
-  [0, 0, -0.33],
+  [0.32, 0, 0],
+  [-0.32, 0, 0],
+  [0, 0.32, 0],
+  [0, -0.32, 0],
+  [0, 0, 0.32],
+  [0, 0, -0.32],
 ];
 
 const LATTICE_BONDS: Array<[number, number]> = [
@@ -160,9 +225,9 @@ export function GenerativeAIExhibit({
     }
   }, [genAIPulseCounter]);
 
-  const layerGroupRefs = useRef<Array<THREE.Group | null>>([]);
+  const heatSpreaderRef = useRef<THREE.Group | null>(null);
   const pulseMeshRef = useRef<THREE.InstancedMesh | null>(null);
-  const synapseGeoRef = useRef<THREE.BufferGeometry | null>(null);
+  const tileMeshRefs = useRef<Array<THREE.Mesh | null>>([]);
   const domeGroupRef = useRef<THREE.Group | null>(null);
   const waveGroupRef = useRef<THREE.Group | null>(null);
   const waveRingRefs = useRef<Array<THREE.Mesh | null>>([]);
@@ -171,6 +236,8 @@ export function GenerativeAIExhibit({
   const outerGimbalRef = useRef<THREE.Mesh | null>(null);
 
   const bondTransforms = useMemo(() => createBondTransforms(), []);
+  const substrateTex = useMemo(() => createChipSubstrateTexture(), []);
+  const pulseGeo = useMemo(() => new THREE.SphereGeometry(0.017, 8, 8), []);
 
   /* ---------------- Materials ---------------- */
   const mats = useMemo(() => {
@@ -184,51 +251,52 @@ export function GenerativeAIExhibit({
       metalness: 0.9,
       roughness: 0.22,
     });
-    const opticalLens = new THREE.MeshStandardMaterial({
-      color: '#f5cb73',
-      metalness: 0.4,
-      roughness: 0.14,
-      emissive: '#e5a93c',
-      emissiveIntensity: 0.55,
+    const pcbSubstrate = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: substrateTex ?? undefined,
+      metalness: 0.32,
+      roughness: 0.42,
+      emissive: HIGHLIGHT_COLOR,
+      emissiveIntensity: 0,
     });
-    const layerGlass = PART_IDS.map(
-      () =>
-        new THREE.MeshStandardMaterial({
-          color: '#dcd0b8',
-          metalness: 0.18,
-          roughness: 0.1,
-          transparent: true,
-          opacity: 0.2,
-          emissive: HIGHLIGHT_COLOR,
-          emissiveIntensity: 0,
-          side: THREE.DoubleSide,
-        }),
-    );
-    const layerRing = PART_IDS.map(
-      () =>
-        new THREE.MeshStandardMaterial({
-          color: '#d4a952',
-          metalness: 0.88,
-          roughness: 0.22,
-          emissive: AMBER_GLOW,
-          emissiveIntensity: 0.2,
-        }),
-    );
-    const layerNode = PART_IDS.map(
-      () =>
-        new THREE.MeshStandardMaterial({
-          color: '#fae0a0',
-          metalness: 0.52,
-          roughness: 0.2,
-          emissive: AMBER_GLOW,
-          emissiveIntensity: 0.72,
-          toneMapped: false,
-        }),
-    );
-    const synapseLine = new THREE.LineBasicMaterial({
-      color: '#e5b254',
+    const hbmBlock = new THREE.MeshStandardMaterial({
+      color: '#252c38',
+      metalness: 0.72,
+      roughness: 0.28,
+      emissive: HIGHLIGHT_COLOR,
+      emissiveIntensity: 0,
+    });
+    const hbmBand = new THREE.MeshStandardMaterial({
+      color: '#e0b354',
+      metalness: 0.86,
+      roughness: 0.22,
+      emissive: AMBER_GLOW,
+      emissiveIntensity: 0.35,
+    });
+    const siliconDie = new THREE.MeshStandardMaterial({
+      color: '#141923',
+      metalness: 0.92,
+      roughness: 0.14,
+      emissive: HIGHLIGHT_COLOR,
+      emissiveIntensity: 0,
+    });
+    const tensorTile = new THREE.MeshStandardMaterial({
+      color: '#f5cb73',
+      metalness: 0.55,
+      roughness: 0.2,
+      emissive: AMBER_GLOW,
+      emissiveIntensity: 0.78,
+      toneMapped: false,
+    });
+    const heatSpreader = new THREE.MeshStandardMaterial({
+      color: '#b8c2ce',
+      metalness: 0.88,
+      roughness: 0.24,
       transparent: true,
       opacity: 0.32,
+      depthWrite: false,
+      emissive: HIGHLIGHT_COLOR,
+      emissiveIntensity: 0,
     });
     const pulseOrb = new THREE.MeshBasicMaterial({
       color: '#ffe394',
@@ -254,7 +322,7 @@ export function GenerativeAIExhibit({
     const emitterCone = new THREE.MeshBasicMaterial({
       color: '#e5a93c',
       transparent: true,
-      opacity: 0.11,
+      opacity: 0.1,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -262,61 +330,26 @@ export function GenerativeAIExhibit({
     return {
       baseDark,
       brass,
-      opticalLens,
-      layerGlass,
-      layerRing,
-      layerNode,
-      synapseLine,
+      pcbSubstrate,
+      hbmBlock,
+      hbmBand,
+      siliconDie,
+      tensorTile,
+      heatSpreader,
       pulseOrb,
       holoSolid,
       holoWire,
       emitterCone,
     };
-  }, []);
-
-  const synapseGeometry = useMemo(() => {
-    const geo = new THREE.BufferGeometry();
-    const positions = new Float32Array(SYNAPSE_LINKS.length * 2 * 3);
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    return geo;
-  }, []);
-
-  const nodeGeo = useMemo(() => new THREE.OctahedronGeometry(0.034, 1), []);
-  const pulseGeo = useMemo(() => new THREE.SphereGeometry(0.02, 8, 8), []);
+  }, [substrateTex]);
 
   useEffect(() => {
-    synapseGeoRef.current = synapseGeometry;
     return () => {
-      mats.baseDark.dispose();
-      mats.brass.dispose();
-      mats.opticalLens.dispose();
-      mats.layerGlass.forEach((m) => m.dispose());
-      mats.layerRing.forEach((m) => m.dispose());
-      mats.layerNode.forEach((m) => m.dispose());
-      mats.synapseLine.dispose();
-      mats.pulseOrb.dispose();
-      mats.holoSolid.dispose();
-      mats.holoWire.dispose();
-      mats.emitterCone.dispose();
-      synapseGeometry.dispose();
-      nodeGeo.dispose();
+      substrateTex?.dispose();
       pulseGeo.dispose();
+      Object.values(mats).forEach((m) => m.dispose());
     };
-  }, [mats, synapseGeometry, nodeGeo, pulseGeo]);
-
-  useEffect(() => {
-    const posAttr = synapseGeometry.getAttribute(
-      'position',
-    ) as THREE.BufferAttribute;
-    for (let i = 0; i < SYNAPSE_LINKS.length; i++) {
-      const link = SYNAPSE_LINKS[i];
-      const [fx, fz] = LAYER_NODES[link.fromLayer][link.fromNode];
-      const [tx, tz] = LAYER_NODES[link.toLayer][link.toNode];
-      posAttr.setXYZ(i * 2, fx, LAYER_BASE_YS[link.fromLayer], fz);
-      posAttr.setXYZ(i * 2 + 1, tx, LAYER_BASE_YS[link.toLayer], tz);
-    }
-    posAttr.needsUpdate = true;
-  }, [synapseGeometry]);
+  }, [substrateTex, pulseGeo, mats]);
 
   /* ---------------- Per-Frame Simulation (60 FPS Focus-Aware) ---------------- */
   useFrame((_state, rawDelta) => {
@@ -355,76 +388,64 @@ export function GenerativeAIExhibit({
     }
     const t = timeRef.current;
 
-    // 1. Update layer vertical spacing & gentle opposite rotations
-    const layerYs = [
-      LAYER_BASE_YS[0] - open * 0.08,
-      LAYER_BASE_YS[1] + open * 0.06,
-      LAYER_BASE_YS[2] + open * 0.2,
-    ];
-    for (let i = 0; i < 3; i++) {
-      const g = layerGroupRefs.current[i];
-      if (g) {
-        g.position.y = layerYs[i];
-        if (!reducedMotion && isFocused) {
-          g.rotation.y = t * (i % 2 === 0 ? 0.14 : -0.18);
-        }
-      }
+    // 1. Cutaway smoothly lifts & fades the metallic vapor-chamber lid to reveal bare Tensor Silicon
+    if (heatSpreaderRef.current) {
+      heatSpreaderRef.current.position.y = 0.095 + open * 0.42;
+      heatSpreaderRef.current.visible = open < 0.94;
     }
+    mats.heatSpreader.opacity = 0.28 * (1 - open);
 
-    if (Math.abs(open - prevOpen) > 0.0005 && synapseGeoRef.current) {
-      const posAttr = synapseGeoRef.current.getAttribute(
-        'position',
-      ) as THREE.BufferAttribute;
-      for (let i = 0; i < SYNAPSE_LINKS.length; i++) {
-        const link = SYNAPSE_LINKS[i];
-        const [fx, fz] = LAYER_NODES[link.fromLayer][link.fromNode];
-        const [tx, tz] = LAYER_NODES[link.toLayer][link.toNode];
-        posAttr.setXYZ(i * 2, fx, layerYs[link.fromLayer], fz);
-        posAttr.setXYZ(i * 2 + 1, tx, layerYs[link.toLayer], tz);
-      }
-      posAttr.needsUpdate = true;
-    }
-
-    // 2. Highlight & upward inference wave glow per tier
+    // 2. Highlight sub-components
     const hl = highlightRef.current;
-    for (let i = 0; i < PART_IDS.length; i++) {
-      const id = PART_IDS[i];
+    for (const id of PART_IDS) {
       const target =
         selectedComponentId === id ? 0.65 : hoveredPart === id ? 0.25 : 0;
       hl[id] = reducedMotion ? target : damp(hl[id], target, 9, delta);
-
-      const wavePhase = 1 - cascadeRef.current;
-      const layerCenter = i * 0.34 + 0.15;
-      const waveBoost =
-        cascadeRef.current > 0
-          ? Math.max(0, 1 - Math.abs(wavePhase - layerCenter) * 3.8) * 1.45
-          : 0;
-
-      mats.layerGlass[i].emissiveIntensity = hl[id] + waveBoost * 0.2;
-      mats.layerRing[i].emissiveIntensity = 0.2 + hl[id] + waveBoost * 0.6;
-      mats.layerNode[i].emissiveIntensity =
-        0.65 + (activated ? 0.45 : 0) + hl[id] + waveBoost;
     }
 
-    mats.synapseLine.opacity =
-      0.24 + (activated ? 0.24 : 0) + cascadeRef.current * 0.38;
+    mats.pcbSubstrate.emissiveIntensity = hl['input-token-layer'] * 0.45;
+    mats.hbmBlock.emissiveIntensity = hl['input-token-layer'] * 0.65;
+    mats.hbmBand.emissiveIntensity =
+      0.35 + hl['input-token-layer'] + cascadeRef.current * 0.8;
+    mats.siliconDie.emissiveIntensity = hl['latent-attention-core'] * 0.45;
+    mats.tensorTile.emissiveIntensity =
+      0.72 +
+      (activated ? 0.45 : 0) +
+      cascadeRef.current * 1.15 +
+      hl['latent-attention-core'];
 
-    // 3. Upward luminous inference pulses
+    // Subtle wave ripple across the 4×4 Tensor Core silicon tiles
+    if (isFocused || activated || cascadeRef.current > 0) {
+      for (let i = 0; i < TENSOR_TILES.length; i++) {
+        const mesh = tileMeshRefs.current[i];
+        if (!mesh) continue;
+        const tile = TENSOR_TILES[i];
+        const pulse =
+          1 +
+          Math.max(
+            0,
+            Math.sin(t * 5.2 - (Math.abs(tile.x) + Math.abs(tile.z)) * 7.5),
+          ) *
+            (0.22 + cascadeRef.current * 0.55);
+        mesh.scale.set(1, pulse, 1);
+      }
+    }
+
+    // 3. Upward luminous inference token orbs rising from the silicon Tensor Die into the apex hologram
     const pulses = pulseMeshRef.current;
     if (pulses) {
       const showPulses = isFocused || activated || cascadeRef.current > 0;
       pulses.visible = showPulses;
       if (showPulses) {
-        const speed = cascadeRef.current > 0 ? 1.5 : activated ? 0.85 : 0.44;
+        const speed = cascadeRef.current > 0 ? 1.55 : activated ? 0.85 : 0.42;
         for (let i = 0; i < PULSE_COUNT; i++) {
-          const link = SYNAPSE_LINKS[(i * 2) % SYNAPSE_LINKS.length];
-          const u = (link.phase + t * speed) % 1;
-          const [fx, fz] = LAYER_NODES[link.fromLayer][link.fromNode];
-          const [tx, tz] = LAYER_NODES[link.toLayer][link.toNode];
-          scratchA.set(fx, layerYs[link.fromLayer], fz);
-          scratchB.set(tx, layerYs[link.toLayer], tz);
-          scratchObj.position.lerpVectors(scratchA, scratchB, u);
+          const tile = TENSOR_TILES[i % TENSOR_TILES.length];
+          const u = ((i / PULSE_COUNT) + t * speed) % 1;
+          const x = THREE.MathUtils.lerp(tile.x, tile.x * 0.45, u);
+          const y = THREE.MathUtils.lerp(CHIP_Y + 0.08, APEX_Y - 0.1, u);
+          const z = THREE.MathUtils.lerp(tile.z * 0.7, tile.z * 0.35, u);
           const s = Math.sin(u * Math.PI) * (0.78 + cascadeRef.current * 0.65);
+          scratchObj.position.set(x, y, z);
           scratchObj.scale.setScalar(Math.max(0.001, s));
           scratchObj.updateMatrix();
           pulses.setMatrixAt(i, scratchObj.matrix);
@@ -433,14 +454,13 @@ export function GenerativeAIExhibit({
       }
     }
 
-    // 4. Apex Holographic Chamber Morphing & Gimbal
+    // 4. Apex Holographic Prompt-to-Form Chamber
     if (holoChamberRef.current) {
       holoChamberRef.current.position.y =
         APEX_Y +
-        open * 0.16 +
         (isFocused && !reducedMotion ? Math.sin(t * 1.8) * 0.028 : 0);
       if (!reducedMotion && (isFocused || activated || cascadeRef.current > 0)) {
-        holoChamberRef.current.rotation.y = t * 0.44;
+        holoChamberRef.current.rotation.y = t * 0.46;
       }
     }
     if (outerGimbalRef.current && !reducedMotion && isFocused) {
@@ -471,7 +491,7 @@ export function GenerativeAIExhibit({
         for (let k = 0; k < 7; k++) {
           const ring = waveRingRefs.current[k];
           if (ring) {
-            ring.position.y = Math.sin(t * 3.4 - k * 0.72) * 0.095;
+            ring.position.y = Math.sin(t * 3.4 - k * 0.72) * 0.09;
           }
         }
       }
@@ -505,85 +525,107 @@ export function GenerativeAIExhibit({
 
   return (
     <group name="generative-ai-exhibit">
-      {/* Sculpted Stepped Dark Anodized Base & Optical Projector Collar */}
+      {/* Precision Brushed-Dark Silicon Display Stand & Angled Cradle */}
       <mesh position={[0, 0.075, 0]} material={mats.baseDark} castShadow receiveShadow>
-        <cylinderGeometry args={[0.88, 0.96, 0.15, 44]} />
-      </mesh>
-      <mesh position={[0, 0.18, 0]} material={mats.baseDark} castShadow>
-        <cylinderGeometry args={[0.76, 0.82, 0.07, 40]} />
+        <cylinderGeometry args={[0.84, 0.92, 0.15, 44]} />
       </mesh>
       <mesh position={[0, 0.155, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.brass}>
-        <torusGeometry args={[0.87, 0.016, 10, 48]} />
+        <torusGeometry args={[0.83, 0.016, 10, 48]} />
       </mesh>
-      <mesh position={[0, 0.22, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.opticalLens}>
-        <torusGeometry args={[0.42, 0.014, 10, 40]} />
-      </mesh>
-
-      {/* 3 Precision Machined Brass Structural Struts (clear of front +Z sightline) */}
-      {[Math.PI * 0.24, Math.PI * 0.76, -Math.PI * 0.5].map((angle) => (
-        <group
-          key={angle}
-          position={[Math.cos(angle) * 0.84, 0.96, Math.sin(angle) * 0.84]}
+      {/* Twin Angled Support Struts Elevating the AI Tensor Superchip */}
+      {[-0.44, 0.44].map((sx) => (
+        <mesh
+          key={`stand-${sx}`}
+          position={[sx, 0.44, -0.06]}
+          rotation={[0.25, 0, 0]}
+          material={mats.baseDark}
+          castShadow
         >
-          <mesh material={mats.brass}>
-            <cylinderGeometry args={[0.017, 0.02, 1.62, 12]} />
+          <boxGeometry args={[0.1, 0.62, 0.12]} />
+        </mesh>
+      ))}
+
+      {/* ============ Sculpted AI Tensor Core Accelerator Superchip ============ */}
+      <group position={[0, CHIP_Y, 0]} rotation={[CHIP_TILT_X, 0, 0]}>
+        {/* Main Organic PCB Package Substrate + Gold Micro-Bus Traces (Input Token Layer) */}
+        <group {...partHandlers('input-token-layer')}>
+          {/* Gold-trimmed outer PCB carrier frame */}
+          <mesh material={mats.brass} position={[0, -0.015, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.44, 0.055, 1.24]} />
           </mesh>
-          {/* Precision brass strut collars at each layer elevation */}
-          {[-0.56, -0.06, 0.44].map((cy) => (
-            <mesh key={cy} position={[0, cy, 0]} material={mats.baseDark}>
-              <cylinderGeometry args={[0.032, 0.032, 0.05, 12]} />
+          <mesh material={mats.pcbSubstrate} position={[0, 0.005, 0]} castShadow receiveShadow>
+            <boxGeometry args={[1.4, 0.055, 1.2]} />
+          </mesh>
+
+          {/* 4 Corner Brushed Brass Retention Brackets / Socket Bolts */}
+          {[
+            [-0.63, -0.53],
+            [0.63, -0.53],
+            [-0.63, 0.53],
+            [0.63, 0.53],
+          ].map(([bx, bz], i) => (
+            <mesh key={`bolt-${i}`} position={[bx, 0.048, bz]} material={mats.brass}>
+              <cylinderGeometry args={[0.036, 0.036, 0.035, 12]} />
+            </mesh>
+          ))}
+
+          {/* 6 Stacked High-Bandwidth Memory (HBM3e) Modules flanking the Tensor Core Die */}
+          {HBM_STACKS.map(([hx, hz], idx) => (
+            <group key={`hbm-${idx}`} position={[hx, 0.068, hz]}>
+              <mesh material={mats.hbmBlock} castShadow>
+                <boxGeometry args={[0.145, 0.082, 0.175]} />
+              </mesh>
+              {/* Stacked DRAM layer gold accent ribs */}
+              {[-0.018, 0.016].map((ry) => (
+                <mesh key={ry} position={[0, ry, 0]} material={mats.hbmBand}>
+                  <boxGeometry args={[0.152, 0.008, 0.182]} />
+                </mesh>
+              ))}
+            </group>
+          ))}
+        </group>
+
+        {/* Central Mirror-Black Silicon Interposer & 4×4 Glowing Tensor Core Matrix */}
+        <group {...partHandlers('latent-attention-core')}>
+          {/* CoWoS Silicon Interposer Slab */}
+          <mesh position={[0, 0.046, 0]} material={mats.siliconDie} castShadow>
+            <boxGeometry args={[0.7, 0.036, 0.7]} />
+          </mesh>
+          {/* Brass Die Perimeter Bezel */}
+          <mesh position={[0, 0.052, 0]} material={mats.brass}>
+            <boxGeometry args={[0.64, 0.028, 0.64]} />
+          </mesh>
+          <mesh position={[0, 0.064, 0]} material={mats.siliconDie}>
+            <boxGeometry args={[0.61, 0.022, 0.61]} />
+          </mesh>
+
+          {/* 16 Luminous Golden Tensor Core Compute Tiles */}
+          {TENSOR_TILES.map((tile) => (
+            <mesh
+              key={`tile-${tile.idx}`}
+              ref={(el) => {
+                tileMeshRefs.current[tile.idx] = el;
+              }}
+              position={[tile.x, 0.082, tile.z]}
+              material={mats.tensorTile}
+            >
+              <boxGeometry args={[0.11, 0.018, 0.11]} />
             </mesh>
           ))}
         </group>
-      ))}
 
-      {/* 3 Clickable Transformer Neural Layers (Input -> Attention -> Generative Output) */}
-      {PART_IDS.map((partId, layerIdx) => (
-        <group
-          key={partId}
-          ref={(el) => {
-            layerGroupRefs.current[layerIdx] = el;
-          }}
-          position={[0, LAYER_BASE_YS[layerIdx], 0]}
-          {...partHandlers(partId)}
-        >
-          {/* Beveled Frosted Optical Glass Plate */}
-          <mesh material={mats.layerGlass}>
-            <cylinderGeometry
-              args={[LAYER_RADII[layerIdx], LAYER_RADII[layerIdx], 0.032, 40]}
-            />
+        {/* Translucent Brushed-Metal Vapor Chamber Frame (lifts upward & fades in Cutaway) */}
+        <group ref={heatSpreaderRef} position={[0, 0.095, 0]} raycast={noRaycast}>
+          <mesh material={mats.heatSpreader}>
+            <boxGeometry args={[1.18, 0.035, 0.96]} />
           </mesh>
-          {/* Outer & Inner Nested Metallic Trace Rings */}
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.layerRing}>
-            <torusGeometry args={[LAYER_RADII[layerIdx], 0.015, 10, 48]} />
+          <mesh position={[0, 0.02, 0]} material={mats.brass}>
+            <boxGeometry args={[1.2, 0.008, 0.98]} />
           </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.brass}>
-            <torusGeometry args={[LAYER_RADII[layerIdx] * 0.42, 0.008, 8, 36]} />
-          </mesh>
-          {/* Central Tensor Core Crystal */}
-          <mesh material={mats.layerNode}>
-            <octahedronGeometry args={[0.068 - layerIdx * 0.007, 1]} />
-          </mesh>
-          {/* 12 Precision Perimeter Neural Attention Nodes */}
-          {LAYER_NODES[layerIdx].map(([nx, nz], nIdx) => (
-            <mesh
-              key={`${partId}-node-${nIdx}`}
-              position={[nx, 0, nz]}
-              geometry={nodeGeo}
-              material={mats.layerNode}
-            />
-          ))}
         </group>
-      ))}
+      </group>
 
-      {/* Synaptic Attention Pathways */}
-      <lineSegments
-        geometry={synapseGeometry}
-        material={mats.synapseLine}
-        raycast={noRaycast}
-      />
-
-      {/* Luminous Upward Inference Cascade Orbs */}
+      {/* Luminous Inference Pulses Rising from the Tensor Core Die into the Hologram */}
       <instancedMesh
         ref={pulseMeshRef}
         args={[pulseGeo, mats.pulseOrb, PULSE_COUNT]}
@@ -591,24 +633,18 @@ export function GenerativeAIExhibit({
         frustumCulled={false}
       />
 
-      {/* Apex Optical Emitter Lens Ring + Projection Beam Cone */}
-      <mesh position={[0, 1.54, 0]} material={mats.baseDark}>
-        <cylinderGeometry args={[0.24, 0.3, 0.06, 28]} />
-      </mesh>
-      <mesh position={[0, 1.575, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.opticalLens}>
-        <torusGeometry args={[0.21, 0.012, 10, 32]} />
-      </mesh>
-      <mesh position={[0, 1.8, 0]} material={mats.emitterCone} raycast={noRaycast}>
-        <cylinderGeometry args={[0.48, 0.19, 0.48, 32, 1, true]} />
+      {/* Soft Projection Cone Rising from Chip Center to Holographic Prompt Sculpture */}
+      <mesh position={[0, 1.44, 0]} material={mats.emitterCone} raycast={noRaycast}>
+        <cylinderGeometry args={[0.46, 0.24, 0.98, 32, 1, true]} />
       </mesh>
 
-      {/* ============ Apex Holographic Generation Chamber ============ */}
+      {/* ============ Apex Holographic Prompt-to-Form Projection ============ */}
       <group position={[0, APEX_Y, 0]} {...partHandlers('generative-output-matrix')}>
         <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.brass}>
-          <torusGeometry args={[0.58, 0.014, 10, 52]} />
+          <torusGeometry args={[0.56, 0.013, 10, 52]} />
         </mesh>
         <mesh ref={outerGimbalRef} rotation={[0.48, 0.25, 0]} material={mats.brass}>
-          <torusGeometry args={[0.53, 0.0085, 8, 44]} />
+          <torusGeometry args={[0.51, 0.008, 8, 44]} />
         </mesh>
       </group>
 
@@ -617,47 +653,41 @@ export function GenerativeAIExhibit({
         position={[0, APEX_Y, 0]}
         {...partHandlers('generative-output-matrix')}
       >
-        {/* Prompt 1: Sculpted Geodesic Architectural Dome with Colonnade Drum & Oculus */}
+        {/* Prompt 1: Sculpted Geodesic Architectural Dome */}
         <group ref={domeGroupRef}>
-          {/* Stepped Colonnade Drum Base */}
-          <mesh position={[0, -0.14, 0]} material={mats.brass}>
-            <cylinderGeometry args={[0.35, 0.37, 0.07, 24]} />
+          <mesh position={[0, -0.13, 0]} material={mats.brass}>
+            <cylinderGeometry args={[0.34, 0.36, 0.065, 24]} />
           </mesh>
           {Array.from({ length: 8 }, (_, i) => {
             const a = (i / 8) * Math.PI * 2;
             return (
               <mesh
                 key={`dome-col-${i}`}
-                position={[Math.cos(a) * 0.33, -0.065, Math.sin(a) * 0.33]}
+                position={[Math.cos(a) * 0.32, -0.06, Math.sin(a) * 0.32]}
                 material={mats.brass}
               >
-                <cylinderGeometry args={[0.011, 0.011, 0.09, 8]} />
+                <cylinderGeometry args={[0.011, 0.011, 0.085, 8]} />
               </mesh>
             );
           })}
-          {/* Faceted Cupola Shell + Geodesic Structural Rib Mesh */}
-          <mesh position={[0, -0.02, 0]} material={mats.holoSolid}>
-            <sphereGeometry args={[0.32, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <mesh position={[0, -0.015, 0]} material={mats.holoSolid}>
+            <sphereGeometry args={[0.31, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
           </mesh>
-          <mesh position={[0, -0.02, 0]} material={mats.holoWire}>
-            <sphereGeometry args={[0.345, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <mesh position={[0, -0.015, 0]} material={mats.holoWire}>
+            <sphereGeometry args={[0.335, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
           </mesh>
-          <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.brass}>
-            <torusGeometry args={[0.34, 0.015, 8, 36]} />
+          <mesh position={[0, -0.015, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.brass}>
+            <torusGeometry args={[0.33, 0.014, 8, 36]} />
           </mesh>
-          {/* Crown Oculus Lantern */}
-          <mesh position={[0, 0.31, 0]} material={mats.holoSolid}>
-            <cylinderGeometry args={[0.07, 0.092, 0.055, 16]} />
-          </mesh>
-          <mesh position={[0, 0.34, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.brass}>
-            <torusGeometry args={[0.072, 0.008, 8, 24]} />
+          <mesh position={[0, 0.3, 0]} material={mats.holoSolid}>
+            <cylinderGeometry args={[0.068, 0.088, 0.052, 16]} />
           </mesh>
         </group>
 
-        {/* Prompt 2: 7-Ring Phase-Locked Harmonic Wave Surface */}
+        {/* Prompt 2: 7-Ring Phase-Locked Harmonic Wave */}
         <group ref={waveGroupRef} visible={false}>
           <mesh material={mats.holoSolid}>
-            <octahedronGeometry args={[0.065, 1]} />
+            <octahedronGeometry args={[0.06, 1]} />
           </mesh>
           {[0.1, 0.16, 0.22, 0.28, 0.34, 0.4, 0.46].map((rad, idx) => (
             <mesh
@@ -668,7 +698,7 @@ export function GenerativeAIExhibit({
               rotation={[Math.PI / 2, 0, 0]}
               material={idx % 2 === 0 ? mats.holoSolid : mats.holoWire}
             >
-              <torusGeometry args={[rad, 0.019 - idx * 0.0014, 12, 44]} />
+              <torusGeometry args={[rad, 0.018 - idx * 0.0013, 12, 44]} />
             </mesh>
           ))}
         </group>
@@ -681,7 +711,7 @@ export function GenerativeAIExhibit({
               position={pos}
               material={idx === 0 ? mats.brass : mats.holoSolid}
             >
-              <sphereGeometry args={[idx === 0 ? 0.056 : 0.038, 14, 14]} />
+              <sphereGeometry args={[idx === 0 ? 0.054 : 0.036, 14, 14]} />
             </mesh>
           ))}
           {bondTransforms.map((bond, idx) => (
@@ -691,7 +721,7 @@ export function GenerativeAIExhibit({
               quaternion={bond.quat}
               material={mats.holoSolid}
             >
-              <cylinderGeometry args={[0.009, 0.009, bond.len, 8]} />
+              <cylinderGeometry args={[0.0085, 0.0085, bond.len, 8]} />
             </mesh>
           ))}
         </group>

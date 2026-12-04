@@ -92,7 +92,7 @@ export function ExhibitSchematicsSVG({
         strokeDasharray="4 4"
       />
 
-      {/* ===================== WEST WING W1: GENERATIVE AI CORE (2022) ===================== */}
+      {/* ===================== WEST WING W1: GENERATIVE AI TENSOR SUPERCHIP (2022) ===================== */}
       {exhibitId === 'generative-ai' && (
         <g>
           <text
@@ -103,74 +103,98 @@ export function ExhibitSchematicsSVG({
             fontFamily="ui-monospace, monospace"
             letterSpacing="2"
           >
-            BAY W1 (2022) · TRANSFORMER ATTENTION LATTICE · PROMPT: {genAIPrompt.toUpperCase()}
+            BAY W1 (2022) · AI TENSOR SUPERCHIP · PROMPT: {genAIPrompt.toUpperCase()}
           </text>
 
-          {/* Synaptic connections between layers */}
-          {[220, 270, 320, 370, 420].map((x1, i) =>
-            [240, 280, 320, 360, 400].map((x2, j) =>
-              (i + j) % 2 === 0 ? (
-                <g key={`syn-${i}-${j}`} opacity={activated ? 0.58 : 0.28}>
-                  <line x1={x1} y1={cutaway ? 318 : 304} x2={x2} y2={240} stroke="#e5a93c" strokeWidth="1.2" />
-                  <line x1={x2} y1={240} x2={260 + j * 30} y2={cutaway ? 168 : 182} stroke="#f5cb73" strokeWidth="1.2" />
-                </g>
-              ) : null,
-            ),
-          )}
-
-          {/* Layer 1: Input Token Layer */}
+          {/* Organic PCB Substrate & Gold Micro-Bus Traces + 6 HBM3e Memory Stacks */}
           <g
             onClick={() => onSelectComponent('input-token-layer')}
             className="cursor-pointer"
             role="button"
             tabIndex={0}
-            aria-label="Select Input Token Embedding Layer"
+            aria-label="Select HBM3e Memory and Input Token Bus"
           >
             <rect
-              x="180"
-              y={cutaway ? 304 : 292}
-              width="280"
-              height="24"
-              rx="6"
-              fill="rgba(229,169,60,0.16)"
-              stroke={isSelected('input-token-layer') ? accentHighlight : '#e5a93c'}
-              strokeWidth={isSelected('input-token-layer') ? 3 : 1.6}
+              x="128"
+              y="186"
+              width="384"
+              height="162"
+              rx="10"
+              fill="#12161e"
+              stroke={isSelected('input-token-layer') ? accentHighlight : '#d8ae56'}
+              strokeWidth={isSelected('input-token-layer') ? 3.5 : 2}
             />
-            {[220, 270, 320, 370, 420].map((nx) => (
-              <circle key={`in-${nx}`} cx={nx} cy={cutaway ? 316 : 304} r="5" fill="#f7d894" />
+            {/* Gold PCB Bus Traces */}
+            {[212, 240, 268, 296, 324].map((ty) => (
+              <g key={`bus-${ty}`} opacity="0.55">
+                <line x1="138" y1={ty} x2="216" y2={ty} stroke="#d8ae56" strokeWidth="1.4" />
+                <line x1="424" y1={ty} x2="502" y2={ty} stroke="#d8ae56" strokeWidth="1.4" />
+              </g>
             ))}
-            <text x="474" y={cutaway ? 320 : 308} fill="#e5a93c" fontSize="10" fontFamily="ui-monospace, monospace">
-              INPUT TOKENS
+            {/* 6 Stacked HBM3e Memory Modules */}
+            {[204, 248, 292].map((hy) => (
+              <g key={`hbm-row-${hy}`}>
+                <rect x="168" y={hy} width="46" height="34" rx="4" fill="#252c38" stroke="#e0b354" strokeWidth="1.4" />
+                <rect x="426" y={hy} width="46" height="34" rx="4" fill="#252c38" stroke="#e0b354" strokeWidth="1.4" />
+              </g>
+            ))}
+            <text x="148" y="340" fill="#e5a93c" fontSize="9.5" fontFamily="ui-monospace, monospace">
+              6× HBM3e + TOKEN BUS
             </text>
           </g>
 
-          {/* Layer 2: Latent Attention Core */}
+          {/* Central Mirror-Black Silicon Interposer & 4×4 Tensor Core Matrix */}
           <g
             onClick={() => onSelectComponent('latent-attention-core')}
             className="cursor-pointer"
             role="button"
             tabIndex={0}
-            aria-label="Select Latent Attention Core"
+            aria-label="Select Tensor Core Attention Silicon Die"
           >
             <rect
-              x="206"
-              y="228"
-              width="228"
-              height="24"
+              x="232"
+              y="198"
+              width="176"
+              height="136"
               rx="6"
-              fill="rgba(245,185,66,0.2)"
+              fill="#181f2b"
               stroke={isSelected('latent-attention-core') ? accentHighlight : '#f5b942'}
-              strokeWidth={isSelected('latent-attention-core') ? 3 : 1.6}
+              strokeWidth={isSelected('latent-attention-core') ? 3.5 : 2}
             />
-            {[240, 280, 320, 360, 400].map((nx) => (
-              <circle key={`att-${nx}`} cx={nx} cy="240" r="5" fill="#ffe09a" />
-            ))}
-            <text x="448" y="244" fill="#f5cb73" fontSize="10" fontFamily="ui-monospace, monospace">
-              96× ATTENTION
+            {/* 4×4 Luminous Golden Tensor Compute Tiles */}
+            {[0, 1, 2, 3].map((r) =>
+              [0, 1, 2, 3].map((c) => (
+                <rect
+                  key={`svg-tile-${r}-${c}`}
+                  x={248 + c * 38}
+                  y={212 + r * 28}
+                  width="28"
+                  height="20"
+                  rx="3"
+                  fill={activated ? '#ffe09a' : '#e5a93c'}
+                  opacity={cutaway ? 0.95 : 0.72}
+                />
+              )),
+            )}
+            {!cutaway && (
+              <rect
+                x="228"
+                y="194"
+                width="184"
+                height="144"
+                rx="6"
+                fill="rgba(184,194,206,0.12)"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                strokeDasharray="4 4"
+              />
+            )}
+            <text x="416" y="340" fill="#f5cb73" fontSize="9.5" fontFamily="ui-monospace, monospace">
+              16× TENSOR CORES
             </text>
           </g>
 
-          {/* Layer 3 + Apex Holographic Output Matrix */}
+          {/* Projection Beam & Apex Holographic Output Sculpture */}
           <g
             onClick={() => onSelectComponent('generative-output-matrix')}
             className="cursor-pointer"
@@ -178,17 +202,10 @@ export function ExhibitSchematicsSVG({
             tabIndex={0}
             aria-label="Select Generative Output Matrix"
           >
-            <rect
-              x="232"
-              y={cutaway ? 156 : 170}
-              width="176"
-              height="22"
-              rx="6"
-              fill="rgba(255,224,154,0.18)"
-              stroke={isSelected('generative-output-matrix') ? accentHighlight : '#fde68a'}
-              strokeWidth={isSelected('generative-output-matrix') ? 3 : 1.6}
+            <polygon
+              points="266,196 374,196 364,132 276,132"
+              fill="rgba(245,185,66,0.12)"
             />
-            {/* Apex Holographic Chamber */}
             <circle
               cx="320"
               cy="104"

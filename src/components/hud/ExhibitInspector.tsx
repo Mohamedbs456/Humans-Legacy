@@ -451,7 +451,7 @@ export function ExhibitInspector() {
             >
               <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                {runtimeState.cutaway ? 'Collapse Neural Layers' : exhibit.cutawayLabel}
+                {runtimeState.cutaway ? 'Close Heat Spreader' : exhibit.cutawayLabel}
               </span>
             </button>
           </div>

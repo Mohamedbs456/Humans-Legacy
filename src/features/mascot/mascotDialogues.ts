@@ -184,8 +184,8 @@ export const EXHIBIT_FOCUS_LINES: Record<
 
 export const CUTAWAY_LINES: Record<ExhibitId, { open: string; close: string }> = {
   'generative-ai': {
-    open: 'Neural lattice expanded! Observe how token embeddings fan through 96 parallel attention heads before holographic synthesis.',
-    close: 'Neural lattice re-stacked into compact tensor alignment.',
+    open: 'Heat spreader lifted! Look right inside the CoWoS silicon interposer — 16 Tensor Core tiles flanked by 6 HBM3e stacks!',
+    close: 'Vapor-chamber heat spreader lowered back over the AI Tensor Superchip.',
   },
   'neural-chip': {
     open: 'Translucent cortical hemispheres parted! Follow the 16 ultra-fine flexible gold micro-electrode threads into the motor cortex.',
