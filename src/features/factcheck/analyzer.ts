@@ -383,11 +383,10 @@ export function analyzeClaim(rawInput: string): FactAnalysisResult {
       highlightedTriggers: [],
       inlineSpans: [],
       relatedArchiveEntries: [],
-      explanation:
-        'This input is too short to cross-reference against the 32-record Museum Archive or evaluate physical & rhetorical cues.',
+      explanation: `This input is too short to cross-reference against the ${FACT_DATABASE.length}-record Museum Archive or evaluate physical & rhetorical cues.`,
       criticalThinkingTips: [
         'State a complete claim (subject + assertion), e.g., "Tokamak fusion reactors cannot have a Chernobyl meltdown."',
-        'Browse the Verified Archive tab to inspect all 32 cited scientific records.',
+        `Browse the Verified Archive tab to inspect all ${FACT_DATABASE.length} cited scientific records.`,
       ],
     };
   }

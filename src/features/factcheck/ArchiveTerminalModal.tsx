@@ -23,6 +23,7 @@ import type {
 import { useMuseumStore } from '../../store/useMuseumStore';
 import { analyzeClaim } from './analyzer';
 import { StatusBadge } from '../../components/hud/StatusBadge';
+import { ArchieAvatar } from '../mascot/ArchieAvatar';
 
 const VERDICT_STYLE: Record<
   FactVerdict,
@@ -163,12 +164,16 @@ function AnnotatedClaimText({
 export function ArchiveTerminalModal() {
   const isOpen = useMuseumStore((s) => s.isFactCheckerOpen);
   const prefill = useMuseumStore((s) => s.factCheckerPrefill);
+  const mascotIntrusion = useMuseumStore((s) => s.mascotIntrusion);
+  const retroTheme1998 = useMuseumStore((s) => s.retroTheme1998);
+  const reducedMotion = useMuseumStore((s) => s.reducedMotion);
   const closeFactChecker = useMuseumStore((s) => s.closeFactChecker);
   const setMascotSpeech = useMuseumStore((s) => s.setMascotSpeech);
   const announce = useMuseumStore((s) => s.announce);
 
   const [activeTab, setActiveTab] = useState<'verify' | 'archive'>('verify');
   const [claimText, setClaimText] = useState('');
+  const [inputError, setInputError] = useState<string | null>(null);
   const [result, setResult] = useState<FactAnalysisResult | null>(null);
   const [archiveTopic, setArchiveTopic] = useState<ArchiveTopic | 'all'>('all');
   const [archiveQuery, setArchiveQuery] = useState('');
@@ -180,9 +185,16 @@ export function ArchiveTerminalModal() {
     const trimmed = text.trim();
     if (!trimmed) {
       setResult(null);
+      const errMsg =
+        'Hold on! The claim box is empty — enter a scientific claim (at least 12 characters) or pick a preset below so I can verify it.';
+      setInputError(errMsg);
+      setMascotSpeech(errMsg, 'alert');
+      announce(errMsg);
+      textareaRef.current?.focus();
       return;
     }
 
+    setInputError(null);
     const analysis = analyzeClaim(trimmed);
     setResult(analysis);
     setActiveTab('verify');
@@ -190,14 +202,23 @@ export function ArchiveTerminalModal() {
       `Archive verification complete: reliability ${analysis.score} percent, ${analysis.verdictLabel}.`,
     );
 
-    if (/\b(clippy|bonzi|1998)\b/i.test(trimmed)) {
+    if (trimmed.length < 12) {
+      const shortMsg =
+        'Too short to verify (< 12 characters)! Enter a full scientific claim (subject + assertion) so I can check it against our 40-record archive.';
+      setInputError(shortMsg);
+      setMascotSpeech(shortMsg, 'alert');
+    } else if (/\b(clippy|bonzi|1998)\b/i.test(trimmed)) {
       setMascotSpeech(
         'Aha! Mentioning 1998 legends in the verification terminal? I knew you had retro taste!',
         'retro98',
       );
-    } else if (analysis.archiveStatus === 'contradicts-archive' || analysis.verdict === 'intox') {
+    } else if (
+      analysis.archiveStatus === 'contradicts-archive' ||
+      analysis.verdict === 'intox' ||
+      analysis.verdict === 'misleading'
+    ) {
       setMascotSpeech(
-        `Archive contradiction / Intox detected (${analysis.score}%)! Inspect the matched record and red flags.`,
+        `Alert! Archive contradiction / ${analysis.verdictLabel} detected (${analysis.score}%) — inspect the matched record and red flags!`,
         'alert',
       );
     } else if (analysis.archiveStatus === 'verified-match' && analysis.verdict === 'verified') {
@@ -222,6 +243,7 @@ export function ArchiveTerminalModal() {
     if (!isOpen) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     setActiveTab('verify');
+    setInputError(null);
 
     if (prefill.trim()) {
       setClaimText(prefill);
@@ -368,10 +390,39 @@ export function ArchiveTerminalModal() {
                   id="fact-claim-input"
                   rows={3}
                   value={claimText}
-                  onChange={(e) => setClaimText(e.target.value)}
+                  onChange={(e) => {
+                    setClaimText(e.target.value);
+                    if (inputError) setInputError(null);
+                  }}
                   placeholder={`Type a claim to verify against the ${FACT_DATABASE.length}-record Museum Archive (e.g., “Self-healing bio-concrete embeds Bacillus bacteria” or “Tokamak fusion reactors cannot have a Chernobyl meltdown”)…`}
                   className="w-full resize-none rounded-xl border border-[var(--border-strong)] bg-black/40 p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-brass)] focus:outline-none"
                 />
+
+                {inputError && (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2.5 rounded-xl border border-rose-400/45 bg-rose-500/12 px-3 py-2 text-xs text-rose-200"
+                  >
+                    {mascotIntrusion !== 'muted' && (
+                      <div className="shrink-0">
+                        <ArchieAvatar
+                          mood="alert"
+                          retroTheme1998={retroTheme1998}
+                          reducedMotion={reducedMotion}
+                          size={32}
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <span className="font-mono-tech block text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-300">
+                        {mascotIntrusion !== 'muted'
+                          ? 'A.R.C.H.I.E. 98 · Alert'
+                          : 'Verification Input Required'}
+                      </span>
+                      <p className="mt-0.5 leading-relaxed">{inputError}</p>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -386,6 +437,7 @@ export function ArchiveTerminalModal() {
                       type="button"
                       onClick={() => {
                         setClaimText('');
+                        setInputError(null);
                         setResult(null);
                         textareaRef.current?.focus();
                       }}

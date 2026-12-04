@@ -1,6 +1,12 @@
-import type { ConsentState, SavedUserPreferences } from '../types/museum';
+import type {
+  ConsentState,
+  MascotIntrusion,
+  MascotUIState,
+  SavedUserPreferences,
+} from '../types/museum';
 
 export const CONSENT_STORAGE_KEY = 'museum2046_consent_v1';
+export const MASCOT_UI_STORAGE_KEY = 'museum2046_mascot_ui_v1';
 export const PREFS_STORAGE_KEY = 'museum2046_prefs_v1';
 export const CONSENT_VERSION = 1;
 
@@ -127,6 +133,54 @@ export function saveUserPreferences(
   }
 }
 
+const VALID_INTRUSIONS: ReadonlySet<MascotIntrusion> = new Set([
+  'active',
+  'discreet',
+  'muted',
+]);
+
+/**
+ * Loads strictly-necessary mascot visibility/intrusion UI state so user mute/discreet
+ * choices always persist across page reloads even when optional preferences are rejected.
+ */
+export function loadMascotUIState(storage?: StorageLike): MascotUIState | null {
+  const store = getSafeStorage(storage);
+  if (!store) return null;
+
+  try {
+    const raw = store.getItem(MASCOT_UI_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<MascotUIState>;
+    if (
+      typeof parsed.minimized !== 'boolean' ||
+      typeof parsed.intrusion !== 'string' ||
+      !VALID_INTRUSIONS.has(parsed.intrusion as MascotIntrusion)
+    ) {
+      return null;
+    }
+    return {
+      minimized: parsed.minimized,
+      intrusion: parsed.intrusion as MascotIntrusion,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveMascotUIState(
+  state: MascotUIState,
+  storage?: StorageLike,
+): void {
+  const store = getSafeStorage(storage);
+  if (!store) return;
+
+  try {
+    store.setItem(MASCOT_UI_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore quota / privacy-mode write errors gracefully
+  }
+}
+
 export interface InspectedStorageEntry {
   key: string;
   value: string;
@@ -149,6 +203,15 @@ export function inspectMuseumStorage(
     });
   }
 
+  const mascotRaw = store.getItem(MASCOT_UI_STORAGE_KEY);
+  if (mascotRaw !== null) {
+    entries.push({
+      key: MASCOT_UI_STORAGE_KEY,
+      value: mascotRaw,
+      category: 'strictly-necessary',
+    });
+  }
+
   const prefsRaw = store.getItem(PREFS_STORAGE_KEY);
   if (prefsRaw !== null) {
     entries.push({
@@ -167,6 +230,7 @@ export function clearAllMuseumStorage(storage?: StorageLike): void {
 
   try {
     store.removeItem(CONSENT_STORAGE_KEY);
+    store.removeItem(MASCOT_UI_STORAGE_KEY);
     store.removeItem(PREFS_STORAGE_KEY);
   } catch {
     // ignore

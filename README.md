@@ -29,9 +29,33 @@ All 8 exhibits include **60 FPS focus-aware throttling**, **full 2D interactive 
 | Défi | Implementation | Where to Find It in the UI |
 | :--- | :--- | :--- |
 | **Info ou intox ?** *(A2TS — Fact-Checking & Critical Thinking)* | Deterministic client-side scientific claim verifier grounded in a **40-record bilingual (EN/FR) cited Scientific Archive** covering all 40 years (2006–2046). Features 2-concept-group + negation polarity verification, transparent 4-metric weighted scoring (`40% / 25% / 20% / 15%`), inline evidence/red-flag highlights, 6 one-click judge presets, and a searchable **Browse Archive** ledger. | Click **`Info ou intox ?`** in the top-right HUD bar (opens blank), press **`V`**, or click **`Verify a claim about this exhibit`** at the bottom of any exhibit inspector. |
-| **Faire revenir une mascotte d'antan** *(Retro Mascot)* | **A.R.C.H.I.E. 98** — an animated retro CRT museum curator delivering contextual commentary across all 8 exhibits, driving the **40-Year Full / Past Wing / Future Wing Guided Tour**, and hiding **3 interactive Easter eggs** (5× avatar poke, Konami Code `↑↑↓↓←→←→BA` 1998 phosphor CRT theme, and `Clippy`/`1998` archive easter egg). | Upper-left HUD widget (auto-compacts on narrow mobile viewports). Press **`M`** to minimize/restore, or click **`Guided Tour`** / **`40-Year Tour`**. |
-| **Conforme by design** *(GDPR & Privacy)* | Zero trackers, zero third-party analytics, zero external fonts/CDNs (`0` external network requests). Equal-weight CNIL-compliant consent banner (`Reject All` / `Customize` / `Accept All`), granular local-storage gating, live `localStorage` inspector, and one-click **`Clear All Local Data`**. | Appears automatically in the lower-left upon entering the exhibition; reopen anytime via **`Privacy & Consent`** or **`Mentions Légales`** in the bottom-right footer bar. |
+| **Faire revenir une mascotte d'antan** *(Retro Mascot)* | **A.R.C.H.I.E. 98** — an animated retro CRT museum curator delivering contextual commentary across all 8 exhibits, 30-second inactivity idle tips, explicit `alert` error/blockage reactions, a 3-state intrusion control (**Active** / **Discreet** / **Muted**) persisted across reloads, the **40-Year Guided Tour**, and **3 interactive Easter eggs** (5× avatar click, Konami Code `↑↑↓↓←→←→BA` 1998 CRT mode, and `Clippy`/`1998` archive trigger). | Upper-left HUD widget (auto-compacts on narrow mobile viewports). Adjust intrusion via **`Active` / `Discreet` / `Muted`** in its header, press **`M`** to minimize/restore, or click **`Guided Tour`** / **`40-Year Tour`**. |
+| **Conforme by design** *(GDPR & Privacy)* | Zero trackers, zero third-party analytics, zero external fonts/CDNs (`0` external network requests). Equal-weight CNIL-compliant consent banner (`Reject All` / `Customize` / `Accept All`), granular local-storage gating (`museum2046_consent_v1`, `museum2046_mascot_ui_v1`, optional `museum2046_prefs_v1`), live `localStorage` inspector, and one-click **`Clear All Local Data`**. | Appears automatically in the lower-left upon entering the exhibition; reopen anytime via **`Privacy & Consent`** or **`Mentions Légales`** in the bottom-right footer bar. |
 | **Accessibility & 2D Fallback** *(WCAG & Low-End Parity)* | Full interactive 2D SVG technical schematic catalogue covering all 8 exhibits (automatic WebGL fallback), plus WCAG AAA High-Contrast mode, Reduced Motion, Low-Power Mode (disables Bloom/Reflections), and full keyboard navigation. | Click **`2D Mode`** or **`Access`** in the top-right HUD bar (or **`Open 2D Accessible Catalogue`** on the entrance screen). |
+
+---
+
+## Défi CESI — Mascotte
+
+### Concept — `A.R.C.H.I.E. 98`
+**A.R.C.H.I.E. 98** is a vintage 1998 CRT desktop curator mascot built as a lightweight procedural SVG companion (`5` reactive moods: `idle`, `thinking`, `excited`, `alert`, `retro98`). Anchored unobtrusively in the upper-left HUD (3D mode) or bottom-right (2D mode), Archie narrates exhibits across both wings of the 2026 Meridian, guides visitors through the 3-track cinematic tour (`40-Yr`, `Past`, `Future`), flags errors or debunked claims, and respects user control at all times.
+
+### 4 Quick Trigger Scenarios (3-Minute Jury Test)
+1. **Exhibit Focus & Cross-Meridian Reactions:** Click any pedestal (or press **`1`–`4`**, **`W`** for Wing Toggle, **`X`** for *Compare Across 2026 ↔*, **`C`** for Cutaway, **`Space`** for Simulation) — `A.R.C.H.I.E. 98` adapts its speech and expression to each bay (`W1–W4`, `E1–E4`).
+2. **Error / Blockage & Myth Reaction (`alert` mood):** Open **`Info ou intox ?`** (**`V`**) and click **`Verify Against Archive`** with an empty box or `< 12` characters, or click a debunked myth preset (e.g., *2024 Neural Chip Mind-Control* or *FTL Quantum Myth*) — Archie immediately switches to **`alert`** mood with inline guidance. Pressing **`C`**, **`X`**, or **`Space`** on the Overview with no exhibit selected (or encountering WebGL unavailability) also triggers an `alert` recovery hint.
+3. **30-Second Inactivity Prompt:** Enter the exhibition in **`Active`** mode and leave the pointer, keyboard, and wheel idle for **30 seconds** — Archie gently offers a contextual next-step tip (suggesting *Compare Across 2026 ↔*, the *40-Year Tour*, or *Info ou intox ?*). Any pointer, keyboard, wheel, touch, or exhibit action resets the timer.
+4. **Hidden Retro Easter Eggs:**
+   - **5× Avatar Click:** Click Archie's CRT face **5 times** to unlock `[LOG 1998.04]`.
+   - **Konami Code (`↑↑↓↓←→←→BA`):** Activates **1998 CRT Phosphor Mode** (beige retro chassis + green `#4ade80` phosphor styling).
+   - **Archive Terminal Keyword:** Verify any claim mentioning `Clippy`, `Bonzi`, or `1998` in the *Archive Verification Terminal* for a retro `1998` response.
+
+### Intrusion Control, Minimize (`M`) & Reload Persistence
+- **3-State Header Toggle:** Switch directly inside `A.R.C.H.I.E. 98`'s header between:
+  - **`Active`** *(Normal)* — full contextual exhibit commentary, alerts, and 30-second inactivity tips.
+  - **`Discreet`** *(Minimal)* — suppresses routine exhibit chatter and inactivity prompts while keeping direct clicks, Guided Tours, and `alert` warnings.
+  - **`Muted`** *(Off)* — completely silent; collapses body to a minimal header bar with zero automatic messages.
+- **Minimize / Recall:** Click the minimize icon in Archie's header or press **`M`** anytime to collapse/restore the pill (auto-compacts on narrow mobile viewports).
+- **Reload Persistence (`localStorage`):** Both `mascotIntrusion` and `mascotMinimized` are saved locally under strictly-necessary key `museum2046_mascot_ui_v1` so reload preserves the user's choice even when optional cookies/preferences are rejected. Fully visible and erasable via **`Privacy & Consent`** → **`Consent & Local Data`** → **`Clear All Local Data`**.
 
 ---
 

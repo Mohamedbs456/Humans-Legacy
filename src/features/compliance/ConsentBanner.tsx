@@ -116,7 +116,7 @@ export function ConsentBanner() {
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                  Records your consent decision locally (`museum2046_consent_v1`) so you are not asked on every reload.
+                  Records your consent decision (`museum2046_consent_v1`) and A.R.C.H.I.E. 98 visibility/intrusion choice (`museum2046_mascot_ui_v1`) locally so mute or discreet settings persist across reloads.
                 </p>
               </div>
 

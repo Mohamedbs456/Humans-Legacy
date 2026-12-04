@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONSENT_STORAGE_KEY,
+  MASCOT_UI_STORAGE_KEY,
   PREFS_STORAGE_KEY,
   clearAllMuseumStorage,
   inspectMuseumStorage,
   loadConsent,
+  loadMascotUIState,
   loadUserPreferences,
   saveConsent,
+  saveMascotUIState,
   saveUserPreferences,
   type StorageLike,
 } from './storage';
@@ -91,5 +94,27 @@ describe('Conforme by design — GDPR Consent & Storage Enforcement', () => {
     clearAllMuseumStorage(store);
     expect(inspectMuseumStorage(store)).toHaveLength(0);
     expect(loadConsent(store)).toBeNull();
+  });
+
+  it('persists strictly-necessary mascot UI state across Reject All and wipes it on Clear All', () => {
+    const store = createMemoryStorage();
+    saveConsent(false, store);
+    saveMascotUIState({ minimized: true, intrusion: 'muted' }, store);
+
+    expect(loadMascotUIState(store)).toEqual({
+      minimized: true,
+      intrusion: 'muted',
+    });
+
+    const entries = inspectMuseumStorage(store);
+    expect(entries.map((e) => e.key)).toEqual([
+      CONSENT_STORAGE_KEY,
+      MASCOT_UI_STORAGE_KEY,
+    ]);
+    expect(entries[1]?.category).toBe('strictly-necessary');
+
+    clearAllMuseumStorage(store);
+    expect(loadMascotUIState(store)).toBeNull();
+    expect(inspectMuseumStorage(store)).toHaveLength(0);
   });
 });

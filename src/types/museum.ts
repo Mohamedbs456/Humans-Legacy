@@ -181,6 +181,12 @@ export interface FactAnalysisResult {
 
 /* --- Défi #2: Retro Mascot --- */
 export type MascotMood = 'idle' | 'excited' | 'thinking' | 'alert' | 'retro98';
+export type MascotIntrusion = 'active' | 'discreet' | 'muted';
+
+export interface MascotUIState {
+  minimized: boolean;
+  intrusion: MascotIntrusion;
+}
 
 /* --- Défi #3: Conforme by design (GDPR) --- */
 export interface ConsentState {

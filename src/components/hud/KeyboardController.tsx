@@ -74,6 +74,7 @@ export function KeyboardController() {
           state.setMascotSpeech(
             '1998 PHOSPHOR MODE ENGAGED! Welcome back to the CRT era, archivist.',
             'retro98',
+            { force: true },
           );
           state.announce('Unlocked A.R.C.H.I.E. 1998 phosphor Easter egg mode.');
         }
@@ -126,6 +127,12 @@ export function KeyboardController() {
         case 'X': {
           if (state.activeExhibitId) {
             state.compareAcrossMeridian();
+          } else {
+            state.setMascotSpeech(
+              'No exhibit selected yet! Pick any bay (Keys 1–4 or click a pedestal) before jumping across the 2026 Meridian.',
+              'alert',
+            );
+            state.announce('Select an exhibit first before comparing across 2026.');
           }
           break;
         }
@@ -155,6 +162,12 @@ export function KeyboardController() {
             state.announce(
               active ? 'Exhibit simulation activated.' : 'Exhibit set to standby.',
             );
+          } else {
+            e.preventDefault();
+            state.setMascotSpeech(
+              'Focus an exhibit first (Keys 1–4 or click a pedestal) to run its live simulation!',
+              'alert',
+            );
           }
           break;
         }
@@ -165,6 +178,11 @@ export function KeyboardController() {
             const open = !state.exhibitStates[state.activeExhibitId].cutaway;
             state.announce(
               open ? 'Cutaway view opened.' : 'Cutaway view closed.',
+            );
+          } else {
+            state.setMascotSpeech(
+              'Focus an exhibit first (Keys 1–4 or click a pedestal) to open its cutaway view!',
+              'alert',
             );
           }
           break;

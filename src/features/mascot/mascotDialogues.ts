@@ -252,6 +252,24 @@ export const ACTIVATE_LINES: Record<ExhibitId, { on: string; off: string }> = {
   },
 };
 
+export const INACTIVITY_TIMEOUT_MS = 30_000;
+
+export const IDLE_TIPS: {
+  overview: string[];
+  focused: string[];
+} = {
+  overview: [
+    'Still taking in the 2026 Meridian? Click any pedestal, press W to switch wings, or launch my 40-Year Tour below!',
+    'Curious how 2006–2026 breakthroughs shaped 2046? Pick any bay (Keys 1–4) and click Compare Across 2026 ↔!',
+    'Want to test a viral tech rumor? Open Info ou intox ? (Key V) to verify any claim against our 40-record archive!',
+  ],
+  focused: [
+    'Tip: Click Compare Across 2026 ↔ (Key X) to glide straight across the aisle to this exhibit’s 20-year counterpart!',
+    'Try pressing C for the cutaway view, Space to run the simulation, or launch the 40-Year Tour for the full guided arc!',
+    'Spot a bold claim about this technology? Click Verify a claim about this exhibit at the bottom of the inspector!',
+  ],
+};
+
 export const POKE_LINES: Array<{ threshold: number; message: string; mood: MascotMood }> = [
   {
     threshold: 1,

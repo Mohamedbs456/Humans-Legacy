@@ -166,9 +166,15 @@ export function LegalModal() {
                   </li>
                   <li>
                     <code className="font-mono-tech text-[var(--text-primary)]">
+                      museum2046_mascot_ui_v1
+                    </code>{' '}
+                    (Strictly Necessary): Stores your <strong>A.R.C.H.I.E. 98</strong> mascot visibility (minimized state) and intrusion level (<strong>Active</strong> / <strong>Discreet</strong> / <strong>Muted</strong>) locally so your mute or discreet preference persists across page reloads even if optional preferences are rejected.
+                  </li>
+                  <li>
+                    <code className="font-mono-tech text-[var(--text-primary)]">
                       museum2046_prefs_v1
                     </code>{' '}
-                    (Optional — Consent Required): Stores accessibility settings (High-Contrast, Reduced Motion, 2D/3D view, Mascot collapsed state). Never written if you select <strong>Reject All</strong>, and immediately purged if you withdraw consent.
+                    (Optional — Consent Required): Stores accessibility settings (High-Contrast, Reduced Motion, Low-Power Mode, 2D/3D view). Never written if you select <strong>Reject All</strong>, and immediately purged if you withdraw consent.
                   </li>
                 </ul>
               </section>

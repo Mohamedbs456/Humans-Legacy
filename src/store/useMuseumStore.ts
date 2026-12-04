@@ -7,6 +7,7 @@ import type {
   ExhibitWing,
   GenAIPrompt,
   LegalTab,
+  MascotIntrusion,
   MascotMood,
   NanobotStage,
   NeuralIntent,
@@ -16,8 +17,10 @@ import type {
 import {
   clearAllMuseumStorage,
   loadConsent,
+  loadMascotUIState,
   loadUserPreferences,
   saveConsent,
+  saveMascotUIState,
   saveUserPreferences,
 } from '../utils/storage';
 import { detectWebGLSupport } from '../utils/webgl';
@@ -63,6 +66,7 @@ export interface MuseumStoreState {
 
   /* --- Mascot & Guided Tour Slice (Défi #2) --- */
   mascotMinimized: boolean;
+  mascotIntrusion: MascotIntrusion;
   mascotMood: MascotMood;
   mascotMessage: string;
   tourMode: TourMode;
@@ -116,7 +120,12 @@ export interface MuseumStoreState {
 
   setMascotMinimized: (minimized: boolean) => void;
   toggleMascotMinimized: () => void;
-  setMascotSpeech: (message: string, mood?: MascotMood) => void;
+  setMascotIntrusion: (level: MascotIntrusion) => void;
+  setMascotSpeech: (
+    message: string,
+    mood?: MascotMood,
+    options?: { force?: boolean },
+  ) => void;
   setTourStep: (step: number | null) => void;
   startGuidedTour: (mode?: TourMode) => void;
   goToTourStep: (stepIndex: number) => void;
@@ -152,6 +161,7 @@ function getInitialReducedMotion(): boolean {
 
 const initialWebGL = detectWebGLSupport();
 const initialConsent = loadConsent();
+const initialMascotUI = loadMascotUIState();
 const initialSavedPrefs = loadUserPreferences(initialConsent);
 const initialViewMode: '3d' | '2d' = !initialWebGL
   ? '2d'
@@ -241,7 +251,9 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
   isFactCheckerOpen: false,
   factCheckerPrefill: '',
 
-  mascotMinimized: initialSavedPrefs?.mascotMinimized ?? false,
+  mascotMinimized:
+    initialMascotUI?.minimized ?? initialSavedPrefs?.mascotMinimized ?? false,
+  mascotIntrusion: initialMascotUI?.intrusion ?? 'active',
   mascotMood: 'idle',
   mascotMessage:
     'Welcome to the 2026 Meridian! Explore 2006–2026 on the West Wing, 2026–2046 on the East Wing, or launch my 40-Year Guided Tour.',
@@ -270,7 +282,9 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
   setActiveWing: (wing) =>
     set((state) => ({
       activeWing: wing,
-      ...(state.tourStep === null && state.activeExhibitId === null
+      ...(state.tourStep === null &&
+      state.activeExhibitId === null &&
+      state.mascotIntrusion === 'active'
         ? {
             mascotMessage:
               wing === 'past'
@@ -284,7 +298,8 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
   focusExhibit: (id) =>
     set((state) => {
       const targetEx = getExhibitById(id);
-      const shouldReact = state.tourStep === null;
+      const shouldReact =
+        state.tourStep === null && state.mascotIntrusion === 'active';
       const reaction = id
         ? EXHIBIT_FOCUS_LINES[id]
         : {
@@ -322,15 +337,24 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
       selectedComponentId: null,
       selectedSatelliteIndex: null,
       cameraResetCounter: state.cameraResetCounter + 1,
-      mascotMessage: `Crossing the 2026 Meridian! Comparing ${current.title} (${currentYear}) ↔ ${counterpart.title} (${nextYear}).`,
-      mascotMood: 'excited',
+      ...(state.mascotIntrusion === 'active'
+        ? {
+            mascotMessage: `Crossing the 2026 Meridian! Comparing ${current.title} (${currentYear}) ↔ ${counterpart.title} (${nextYear}).`,
+            mascotMood: 'excited' as const,
+          }
+        : {}),
       announcement: `Crossed the 2026 Meridian from ${current.title} to ${counterpart.title}.`,
     });
   },
 
   selectComponent: (componentId) =>
     set((state) => {
-      if (!componentId || state.tourStep !== null || !state.activeExhibitId) {
+      if (
+        !componentId ||
+        state.tourStep !== null ||
+        !state.activeExhibitId ||
+        state.mascotIntrusion !== 'active'
+      ) {
         return { selectedComponentId: componentId };
       }
       const ex = getExhibitById(state.activeExhibitId);
@@ -349,7 +373,9 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
   selectSatellite: (index) =>
     set((state) => ({
       selectedSatelliteIndex: index,
-      ...(index !== null && state.tourStep === null
+      ...(index !== null &&
+      state.tourStep === null &&
+      state.mascotIntrusion === 'active'
         ? {
             mascotMessage: `Locked solar-power beam onto SAT-${String(index + 1).padStart(2, '0')}! Check the inspector for live flux telemetry.`,
             mascotMood: 'excited' as const,
@@ -394,7 +420,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
           },
         },
         ...extra,
-        ...(state.tourStep === null
+        ...(state.tourStep === null && state.mascotIntrusion === 'active'
           ? { mascotMessage: line, mascotMood: nextActive ? 'excited' : 'idle' }
           : {}),
       };
@@ -425,7 +451,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
             activated: state.nanobotPlaying && stage !== 3,
           },
         },
-        ...(state.tourStep === null
+        ...(state.tourStep === null && state.mascotIntrusion === 'active'
           ? {
               mascotMessage: stageLines[stage].msg,
               mascotMood: stageLines[stage].mood,
@@ -466,7 +492,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
           activated: true,
         },
       },
-      ...(state.tourStep === null
+      ...(state.tourStep === null && state.mascotIntrusion === 'active'
         ? {
             mascotMessage:
               'Replaying 3-stage intravascular cellular repair from Stage 1 (Injection & Navigation)!',
@@ -487,7 +513,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
           activated: true,
         },
       },
-      ...(state.tourStep === null
+      ...(state.tourStep === null && state.mascotIntrusion === 'active'
         ? {
             mascotMessage: GENAI_PROMPT_SPEECH[prompt],
             mascotMood: 'excited' as const,
@@ -506,7 +532,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
           activated: true,
         },
       },
-      ...(state.tourStep === null
+      ...(state.tourStep === null && state.mascotIntrusion === 'active'
         ? {
             mascotMessage: NEURAL_INTENT_SPEECH[intent],
             mascotMood: 'excited' as const,
@@ -526,7 +552,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
           activated: true,
         },
       },
-      ...(state.tourStep === null
+      ...(state.tourStep === null && state.mascotIntrusion === 'active'
         ? {
             mascotMessage: `Loaded "${
               model === 'vase'
@@ -587,7 +613,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
           activated: false,
         },
       },
-      ...(state.tourStep === null
+      ...(state.tourStep === null && state.mascotIntrusion === 'active'
         ? {
             mascotMessage:
               'Build plate cleared and CoreXY gantry homed. Press Print or drag the Layer Progress slider!',
@@ -606,7 +632,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
           activated: stage > 0 && state.bioConcretePlaying,
         },
       },
-      ...(state.tourStep === null
+      ...(state.tourStep === null && state.mascotIntrusion === 'active'
         ? {
             mascotMessage: BIO_STAGE_SPEECH[stage].msg,
             mascotMood: BIO_STAGE_SPEECH[stage].mood,
@@ -641,7 +667,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
           activated: false,
         },
       },
-      ...(state.tourStep === null
+      ...(state.tourStep === null && state.mascotIntrusion === 'active'
         ? {
             mascotMessage: BIO_STAGE_SPEECH[0].msg,
             mascotMood: BIO_STAGE_SPEECH[0].mood,
@@ -661,7 +687,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
             cutaway: nextOpen,
           },
         },
-        ...(state.tourStep === null
+        ...(state.tourStep === null && state.mascotIntrusion === 'active'
           ? { mascotMessage: line, mascotMood: nextOpen ? 'thinking' : 'idle' }
           : {}),
       };
@@ -687,16 +713,73 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
   /* --- Mascot & Guided Tour Actions --- */
   setMascotMinimized: (minimized) => {
     set({ mascotMinimized: minimized });
-    persistPrefsIfConsented(get());
+    const next = get();
+    saveMascotUIState({
+      minimized: next.mascotMinimized,
+      intrusion: next.mascotIntrusion,
+    });
+    persistPrefsIfConsented(next);
   },
 
   toggleMascotMinimized: () => {
     set((state) => ({ mascotMinimized: !state.mascotMinimized }));
-    persistPrefsIfConsented(get());
+    const next = get();
+    saveMascotUIState({
+      minimized: next.mascotMinimized,
+      intrusion: next.mascotIntrusion,
+    });
+    persistPrefsIfConsented(next);
   },
 
-  setMascotSpeech: (message, mood = 'idle') =>
-    set({ mascotMessage: message, mascotMood: mood }),
+  setMascotIntrusion: (level) => {
+    set((state) => {
+      const feedback =
+        level === 'active'
+          ? {
+              mascotMessage:
+                'A.R.C.H.I.E. 98 back in Active mode — full curator commentary and idle tips enabled!',
+              mascotMood: 'excited' as const,
+            }
+          : level === 'discreet'
+            ? {
+                mascotMessage:
+                  'Discreet mode enabled — staying quiet unless you click me, start a tour, or hit an alert.',
+                mascotMood: 'idle' as const,
+              }
+            : {
+                mascotMessage:
+                  'A.R.C.H.I.E. 98 is muted. Switch back to Discreet or Active anytime.',
+                mascotMood: 'idle' as const,
+              };
+      return {
+        mascotIntrusion: level,
+        ...feedback,
+        announcement: `A.R.C.H.I.E. 98 intrusion set to ${level}.`,
+        ...(level === 'muted' && state.tourStep !== null ? {} : {}),
+      };
+    });
+    const next = get();
+    saveMascotUIState({
+      minimized: next.mascotMinimized,
+      intrusion: next.mascotIntrusion,
+    });
+  },
+
+  setMascotSpeech: (message, mood = 'idle', options) =>
+    set((state) => {
+      const force = options?.force ?? false;
+      if (!force) {
+        if (state.mascotIntrusion === 'muted') return state;
+        if (
+          state.mascotIntrusion === 'discreet' &&
+          mood !== 'alert' &&
+          mood !== 'retro98'
+        ) {
+          return state;
+        }
+      }
+      return { mascotMessage: message, mascotMood: mood };
+    }),
 
   setTourStep: (step) => set({ tourStep: step }),
 
@@ -783,7 +866,7 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
       return {
         tourStep: null,
         tourAutoPlay: false,
-        ...(silent
+        ...(silent || state.mascotIntrusion === 'muted'
           ? {}
           : {
               mascotMessage:
@@ -825,11 +908,20 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
   markSceneReady: () => set({ sceneReady: true }),
 
   setViewMode: (mode) => {
-    const canUse3D = get().webglSupported;
-    const resolved = mode === '3d' && !canUse3D ? '2d' : mode;
+    const state = get();
+    const canUse3D = state.webglSupported;
+    const blocked3D = mode === '3d' && !canUse3D;
+    const resolved = blocked3D ? '2d' : mode;
     set({
       viewMode: resolved,
       ...(resolved === '2d' ? { sceneReady: true } : {}),
+      ...(blocked3D && state.mascotIntrusion !== 'muted'
+        ? {
+            mascotMessage:
+              '3D WebGL rendering is unavailable on this browser — keeping you safely in 2D Interactive Schematic mode.',
+            mascotMood: 'alert' as const,
+          }
+        : {}),
     });
     persistPrefsIfConsented(get());
   },
@@ -850,13 +942,20 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
   },
 
   markWebGLUnavailable: () =>
-    set({
+    set((state) => ({
       webglSupported: false,
       viewMode: '2d',
       sceneReady: true,
+      ...(state.mascotIntrusion !== 'muted'
+        ? {
+            mascotMessage:
+              'WebGL hardware acceleration is blocked or unavailable here — I switched safely to the 2D Accessible Catalogue so nothing stops you!',
+            mascotMood: 'alert' as const,
+          }
+        : {}),
       announcement:
         'WebGL is unavailable on this device. Switched automatically to 2D Interactive Museum mode.',
-    }),
+    })),
 
   announce: (message) => set({ announcement: message }),
 
@@ -887,6 +986,8 @@ export const useMuseumStore = create<MuseumStoreState>((set, get) => ({
     set({
       consent: null,
       isConsentBannerOpen: true,
+      mascotMinimized: false,
+      mascotIntrusion: 'active',
     });
   },
 }));
